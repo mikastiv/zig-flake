@@ -28,5 +28,14 @@ in
     cp "$src" build.zig.zon
     TERM=dumb zig build --fetch
     mkdir -p "$ZIG_GLOBAL_CACHE_DIR/p" # in case there were no deps to fetch
-    cp -r "$ZIG_GLOBAL_CACHE_DIR/p" "$out"
+
+    mkdir -p "$out"
+    for pkg in $ZIG_GLOBAL_CACHE_DIR/p/*; do
+      echo "$pkg"
+      if [ -d "$pkg" ]; then
+        cp -r "$pkg" "$out/"
+      elif [[ "$pkg" == *.tar.gz ]]; then
+        tar -xf "$pkg" -C "$out"
+      fi
+    done
   ''
