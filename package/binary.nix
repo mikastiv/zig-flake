@@ -24,6 +24,7 @@
       makePackage = {
         stdenv ? stdenvNoCC,
         src,
+        zigCompiler ? zig,
         depsHash ? lib.fakeHash,
         nativeBuildInputs ? [],
         ...
@@ -31,16 +32,16 @@
         stdenv.mkDerivation (final:
           {
             inherit src;
-            zigDeps = args.zigDeps or finalAttrs.passthru.fetchDeps {
+            zigDeps = args.zigDeps or (callPackage ./fetch-deps.nix {zig = zigCompiler;}) {
               inherit (final) src;
               name = final.name or null;
               pname = final.pname or null;
               version = final.version or null;
               hash = depsHash;
             };
-            nativeBuildInputs = nativeBuildInputs ++ [zig];
+            nativeBuildInputs = nativeBuildInputs ++ [zigCompiler];
           }
-          // lib.removeAttrs args ["stdenv" "nativeBuildInputs" "depsHash"]);
+          // lib.removeAttrs args ["stdenv" "nativeBuildInputs" "depsHash" "zigCompiler"]);
     };
 
     src = zigSource;
