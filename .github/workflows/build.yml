@@ -18,10 +18,8 @@ jobs:
           - macos-latest
         package:
           - .#default
-          - .#nightly
           - .#zig_0_14_0
-          - .#zig_0_9_0
-          - .#zig_0_15_0_dev_1519
+          - .#zig_0_16_0
 
     runs-on: ${{ matrix.runner }}
     steps:

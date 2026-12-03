@@ -12,12 +12,12 @@
   }: let
     forAllSystems = f:
       builtins.mapAttrs
-      (system: pkgs: f pkgs zig.packages.${system}.zig_0_16_0)
-      nixpkgs.legacyPackages;
+      (system: zigPkgs: f nixpkgs.legacyPackages.${system} zigPkgs.zig_0_16_0)
+      (nixpkgs.lib.filterAttrs (_: zigPkgs: zigPkgs ? zig_0_16_0) zig.packages);
   in {
     devShells = forAllSystems (pkgs: zig: {
       default = pkgs.mkShellNoCC {
-        packages = [pkgs.bash zig zig.zls];
+        packages = [pkgs.bash zig] ++ pkgs.lib.optional (zig ? zls) zig.zls;
       };
     });
 

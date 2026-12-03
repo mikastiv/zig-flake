@@ -2,27 +2,34 @@
   lib,
   stdenvNoCC,
   callPackage,
-  zigRelease,
-  zigMirrorUrl ? "https://ziglang.org/download/community-mirrors.txt",
-  zigMirrorFile ? ../releases/community-mirrors.txt,
-  zigVersion ? zigRelease._version,
+  makeSetupHook,
+  zig,
+  zls,
 }: let
-  system = stdenvNoCC.hostPlatform.system;
-in
-  lib.throwIfNot (zigRelease ? ${system}) "Zig ${zigVersion} has no binary release for ${system}"
-  (callPackage ./binary.nix {
-    inherit zigVersion;
-    zigSource = callPackage ./fetch.nix {
-      zigRelease = zigRelease.${system};
-      mirrorUrl = zigMirrorUrl;
-      mirrorFile = zigMirrorFile;
-    };
-    zls =
-      if zigRelease._zls or null == null
-      then (builtins.throw "no ZLS version available for Zig ${zigRelease._version}")
-      else
-        callPackage ./zls.nix {
-          zlsVersion = zigRelease._zls._version;
-          zlsRelease = zigRelease._zls.${system};
+  fetchDeps = callPackage ./fetch-deps.nix {inherit zig;};
+  setupHook = makeSetupHook {name = "zig-flake-setup-hook";} ./setup-hook.sh;
+
+  makePackage = {
+    stdenv ? stdenvNoCC,
+    src,
+    depsHash ? lib.fakeHash,
+    nativeBuildInputs ? [],
+    ...
+  } @ args:
+    stdenv.mkDerivation (final:
+      {
+        inherit src;
+        zigDeps = args.zigDeps or fetchDeps {
+          inherit (final) src;
+          name = final.name or null;
+          pname = final.pname or null;
+          version = final.version or null;
+          hash = depsHash;
         };
-  })
+        nativeBuildInputs = nativeBuildInputs ++ [setupHook zig];
+      }
+      // lib.removeAttrs args ["stdenv" "nativeBuildInputs" "depsHash"]);
+in
+  zig
+  // {inherit fetchDeps makePackage;}
+  // lib.optionalAttrs (zls != null) {inherit zls;}

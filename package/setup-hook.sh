@@ -15,7 +15,7 @@ zigAddDefaultFlags() {
     )
 }
 
-zigBuildPhase() {
+zigFlakeBuildPhase() {
     runHook preBuild
 
     local flagsArray=(
@@ -30,7 +30,7 @@ zigBuildPhase() {
     runHook postBuild
 }
 
-zigCheckPhase() {
+zigFlakeCheckPhase() {
     runHook preCheck
 
     local flagsArray=()
@@ -43,7 +43,7 @@ zigCheckPhase() {
     runHook postCheck
 }
 
-zigInstallPhase() {
+zigFlakeInstallPhase() {
     runHook preInstall
 
     # shellcheck disable=SC2154
@@ -54,13 +54,13 @@ zigInstallPhase() {
 }
 
 if [ -z "${dontUseZigBuild-}" ] && [ -z "${buildPhase-}" ]; then
-    buildPhase=zigBuildPhase
+    buildPhase=zigFlakeBuildPhase
 fi
 
 if [ -z "${dontUseZigCheck-}" ] && [ -z "${checkPhase-}" ]; then
-    checkPhase=zigCheckPhase
+    checkPhase=zigFlakeCheckPhase
 fi
 
 if [ -z "${dontUseZigInstall-}" ] && [ -z "${installPhase-}" ]; then
-    installPhase=zigInstallPhase
+    installPhase=zigFlakeInstallPhase
 fi

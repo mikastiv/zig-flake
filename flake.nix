@@ -8,52 +8,43 @@
     releases = let
       inherit (nixpkgs) lib;
 
-      addZls = release: let
-        matchesVersion = zls:
-          builtins.compareVersions
-          (lib.versions.majorMinor release._version)
-          (lib.versions.majorMinor zls._version)
-          == 0;
-        zlsFallbacks = builtins.filter matchesVersion (import ./releases/zls.nix);
-        zlsFallback =
-          if zlsFallbacks == []
-          then null
-          else lib.last zlsFallbacks;
-      in
-        {_zls = zlsFallback;} // release;
-
-      stable = map addZls (import ./releases/stable.nix);
-      nightly = map addZls (import ./releases/nightly.nix);
+      stable = import ./releases/stable.nix;
 
       named = release: {
-        name =
-          "zig_"
-          + lib.pipe release._version [
-            builtins.splitVersion # parse version
-            (lib.sublist 0 5) # strip commit hash
-            (lib.concatStringsSep "_") # recombine
-          ];
+        name = "zig_" + lib.replaceStrings ["."] ["_"] release._version;
         value = release;
       };
     in
-      builtins.listToAttrs (map named (stable ++ nightly))
+      builtins.listToAttrs (map named stable)
       // {
         default = lib.last stable;
-        nightly = lib.last nightly;
       };
-
-    fetchRelease = ./package/fetch.nix;
 
     packages =
       builtins.mapAttrs
       (system: pkgs: let
-        forThisSystem =
-          nixpkgs.lib.filterAttrs (name: rel: rel ? ${pkgs.stdenv.hostPlatform.system}) self.releases;
-        package = name: rel: pkgs.callPackage ./package {zigRelease = rel;};
+        inherit (pkgs) lib;
+        versionSuffix = version: lib.replaceStrings ["."] ["_"] (lib.versions.majorMinor version);
+        availablePackage = name: let
+          candidate = builtins.tryEval (pkgs.${name} or null);
+        in
+          if candidate.success && candidate.value != null && lib.meta.availableOn pkgs.stdenv.hostPlatform candidate.value
+          then candidate.value
+          else null;
+        compilerFor = release: availablePackage ("zig_" + versionSuffix release._version);
+        supported = lib.filterAttrs (_: release: compilerFor release != null)
+        (removeAttrs self.releases ["default"]);
+        package = release: pkgs.callPackage ./package rec {
+          zig = compilerFor release;
+          zls = availablePackage ("zls_" + versionSuffix zig.version);
+        };
+        latest = lib.last (lib.sort (a: b: lib.versionOlder a._version b._version) (builtins.attrValues supported));
       in
-        # TODO: expose zls packages at top level
-        builtins.mapAttrs package forThisSystem)
-      nixpkgs.legacyPackages;
+        builtins.mapAttrs (_: package) supported
+        // lib.optionalAttrs (supported != {}) {default = package latest;})
+      (nixpkgs.lib.filterAttrs (_: pkgs:
+        (builtins.tryEval pkgs.stdenv.hostPlatform.system).success)
+      nixpkgs.legacyPackages);
 
     devShells =
       builtins.mapAttrs
@@ -70,10 +61,6 @@
       default = {
         path = ./templates/default;
         description = "Simple Nix flake for a package using the latest stable Zig release";
-      };
-      nightly = {
-        path = ./templates/nightly;
-        description = "Nix flake with devShell, for a package using the latest Zig nightly";
       };
     };
   };

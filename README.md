@@ -1,10 +1,14 @@
 # zig-flake
 
-This Nix flake provides access to binary builds of Zig, including the latest nightlies.
-It also includes a setup hook, dependency fetcher, and packaging helper function, to make creating
-Nix packages for your Zig projects as seamless as possible.
+This Nix flake uses stable Zig compilers from nixpkgs and provides a dependency
+fetcher and a `makePackage` helper for Zig projects.
 
 ## Usage
+
+Versioned flake outputs select the nixpkgs compiler for the same major and minor
+version. For example, `zig_0_16_0` uses `pkgs.zig_0_16`, and
+`zig_0_17_1` uses `pkgs.zig_0_17`. Nixpkgs determines the patch version and
+supported platforms. The flake exposes only versions available in its nixpkgs input.
 
 Here's a simple example of a packaging a Zig project using a flake.nix:
 
@@ -27,39 +31,12 @@ Here's a simple example of a packaging a Zig project using a flake.nix:
 }
 ```
 
-You can also create a devshell with a matching version of zls, using zig-flake's [compatibility layer](#compatibility-with-zig-overlay):
+The flake also provides a development shell with the latest stable Zig release and
+a matching ZLS package from nixpkgs when available. For example, the Zig 0.16
+shell uses `pkgs.zls_0_16`.
 
-```nix
-{
-  inputs = {
-    nixpkgs.url = "nixpkgs";
-    zig.url = "github:silversquirl/zig-flake/compat";
-    zls.url = "github:zigtools/zls";
-
-    zig.inputs.nixpkgs.follows = "nixpkgs";
-    zls.inputs.nixpkgs.follows = "nixpkgs";
-    zls.inputs.zig-overlay.follows = "zig";
-  };
-
-  outputs = {
-    nixpkgs,
-    zig,
-    zls,
-    ...
-  }: let
-    forAllSystems = f: builtins.mapAttrs f nixpkgs.legacyPackages;
-  in {
-    devShells = forAllSystems (system: pkgs: {
-      default = pkgs.mkShellNoCC {
-        packages = [
-          pkgs.bash
-          zig.packages.${system}.nightly
-          zls.packages.${system}.zls
-        ];
-      };
-    });
-  };
-}
+```sh
+nix develop github:silversquirl/zig-flake
 ```
 
 ## Comparison with other alternatives
@@ -71,8 +48,8 @@ Here is a feature comparison between these options:
 
 | Feature                                       | zig-flake                        | nixpkgs                                   | [zig-overlay]                  | [zig2nix]                                 |
 | --------------------------------------------- | -------------------------------- | ----------------------------------------- | ------------------------------ | ----------------------------------------- |
-| Binary packages                               | :white_check_mark:               | :x:                                       | :white_check_mark:             | :white_check_mark:                        |
-| Source packages                               | :x:                              | :white_check_mark:                        | :x:                            | :white_check_mark:                        |
+| Upstream binary packages                      | :x:                              | :x:                                       | :white_check_mark:             | :white_check_mark:                        |
+| Source packages                               | via nixpkgs                      | :white_check_mark:                        | :x:                            | :white_check_mark:                        |
 | Setup hook                                    | :white_check_mark:               | :white_check_mark:                        | :x:                            | :white_check_mark:                        |
 | Dependency fetcher                            | :white_check_mark:               | :ballot_box_with_check:[^nixpkgs-fetcher] | :x:                            | :ballot_box_with_check:[^zig2nix-fetcher] |
 | Packaging helper function[^helper]            | :white_check_mark:               | :x:                                       | :x:                            | :white_check_mark:                        |
