@@ -75,7 +75,6 @@
           in
           pkgs.mkShellNoCC {
             packages = [
-              pkgs.bash
               zig
             ]
             ++ pkgs.lib.optional (zig ? zls) zig.zls;

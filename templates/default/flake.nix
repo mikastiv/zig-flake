@@ -25,7 +25,7 @@
         {
           devShells.default = pkgs.mkShell {
             buildInputs = runtimeLibs;
-            nativeBuildInputs = [
+            packages = [
               zig
               pkgs.pkg-config
             ]
@@ -48,8 +48,8 @@
 
             zigReleaseMode = "safe";
             # depsHash = pkgs.lib.fakeHash; # uncomment for dependencies
-            strictDeps = true;
 
+            strictDeps = true;
             buildInputs = runtimeLibs;
             nativeBuildInputs = [
               pkgs.pkg-config
