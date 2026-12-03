@@ -1,34 +1,54 @@
 {
+  description = "A Zig project";
+
   inputs = {
-    nixpkgs.url = "nixpkgs";
-    zig.url = "github:silversquirl/zig-flake";
-    zig.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    zig-flake.url = "github:mikastiv/zig-flake";
+    zig-flake.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = {
-    nixpkgs,
-    zig,
-    ...
-  }: let
-    forAllSystems = f:
-      builtins.mapAttrs
-      (system: zigPkgs: f nixpkgs.legacyPackages.${system} zigPkgs.zig_0_16_0)
-      (nixpkgs.lib.filterAttrs (_: zigPkgs: zigPkgs ? zig_0_16_0) zig.packages);
-  in {
-    devShells = forAllSystems (pkgs: zig: {
-      default = pkgs.mkShellNoCC {
-        packages = [pkgs.bash zig] ++ pkgs.lib.optional (zig ? zls) zig.zls;
-      };
-    });
+  outputs =
+    inputs@{ flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
 
-    packages = forAllSystems (pkgs: zig: {
-      default = zig.makePackage {
-        pname = "zig-flake-template";
-        version = "0.0.0";
-        src = ./.;
-        zigReleaseMode = "fast";
-        # depsHash = "<replace this with the hash Nix provides in its error message>"
-      };
-    });
-  };
+      perSystem =
+        { pkgs, inputs', ... }:
+        let
+          zig = inputs'.zig-flake.packages.zig_0_17_1;
+          runtimeLibs = [ ];
+        in
+        {
+          devShells.default = pkgs.mkShell {
+            buildInputs = runtimeLibs;
+            nativeBuildInputs = [
+              zig
+              pkgs.pkg-config
+            ]
+            ++ pkgs.lib.optional (zig ? zls) zig.zls;
+
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibs;
+          };
+
+          packages.default = zig.makePackage {
+            pname = "zig-flake-template";
+            version = "0.1.0";
+            src = pkgs.lib.cleanSource ./.;
+
+            zigReleaseMode = "safe";
+            # depsHash = "sha256-..."; # Copy the hash from the first build's error.
+            strictDeps = true;
+
+            buildInputs = runtimeLibs;
+            nativeBuildInputs = [
+              pkgs.pkg-config
+              pkgs.autoPatchelfHook
+            ];
+          };
+        };
+    };
 }
