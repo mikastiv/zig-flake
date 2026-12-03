@@ -47,7 +47,7 @@
             };
 
             zigReleaseMode = "safe";
-            # depsHash = "sha256-..."; # Copy the hash from the first build's error.
+            # depsHash = pkgs.lib.fakeHash; # uncomment for dependencies
             strictDeps = true;
 
             buildInputs = runtimeLibs;
