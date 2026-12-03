@@ -6,7 +6,7 @@ set -euo pipefail
 # Query supported targets
 targets=$(nix eval --json --inputs-from . --apply builtins.attrNames nixpkgs#legacyPackages)
 
-source='https://github.com/silversquirl/zig-flake'
+source='https://github.com/mikastiv/zig-flake'
 
 echo "Fetching zig index.json" >&2
 index=$(curl --retry 3 -fL "https://ziglang.org/download/index.json?source=$source" | jq -c --argjson targets "$targets" '

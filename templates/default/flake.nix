@@ -37,7 +37,14 @@
           packages.default = zig.makePackage {
             pname = "zig-flake-template";
             version = "0.1.0";
-            src = pkgs.lib.cleanSource ./.;
+            src = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [
+                ./src
+                ./build.zig
+                ./build.zig.zon
+              ];
+            };
 
             zigReleaseMode = "safe";
             # depsHash = "sha256-..."; # Copy the hash from the first build's error.
